@@ -107,16 +107,7 @@
             display: flex;
         }
 
-        /* === Formular === */
-        .note-form {
-            background: rgba(30, 30, 46, 0.8);
-            padding: 25px;
-            border-radius: 12px;
-            margin-bottom: 30px;
-            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
-            backdrop-filter: blur(10px);
-        }
-
+        /* === Formular-Elemente (in Modals) === */
         .form-group {
             margin-bottom: 15px;
         }
@@ -179,17 +170,6 @@
             letter-spacing: 0.5px;
         }
 
-        .btn-save {
-            background: linear-gradient(135deg, #4ecdc4 0%, #44a08d 100%);
-            color: #1a1a2e;
-            margin-top: 10px;
-        }
-
-        .btn-save:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 4px 12px rgba(78, 205, 196, 0.4);
-        }
-
         .btn-delete {
             background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
             color: white;
@@ -200,6 +180,35 @@
         .btn-delete:hover {
             transform: translateY(-2px);
             box-shadow: 0 4px 12px rgba(255, 107, 107, 0.4);
+        }
+
+        /* === FAB (Floating Action Button) === */
+        .fab {
+            position: fixed;
+            bottom: 30px;
+            right: 30px;
+            width: 60px;
+            height: 60px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #4ecdc4 0%, #44a08d 100%);
+            color: #1a1a2e;
+            font-size: 34px;
+            font-weight: 300;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(78, 205, 196, 0.4);
+            transition: all 0.3s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            line-height: 1;
+            padding-bottom: 4px;
+        }
+
+        .fab:hover {
+            transform: scale(1.1) rotate(90deg);
+            box-shadow: 0 6px 20px rgba(78, 205, 196, 0.6);
         }
 
         /* === Notiz-Liste === */
@@ -448,10 +457,6 @@
                 font-size: 2em;
             }
 
-            .note-form {
-                padding: 15px;
-            }
-
             .modal {
                 padding: 20px;
                 width: 95%;
@@ -459,6 +464,14 @@
 
             .search-box {
                 max-width: 100%;
+            }
+
+            .fab {
+                bottom: 20px;
+                right: 20px;
+                width: 54px;
+                height: 54px;
+                font-size: 30px;
             }
         }
     </style>
@@ -476,27 +489,42 @@
             </div>
         </div>
 
-        <!-- Formular zum Erstellen neuer Notizen -->
-        <div class="note-form">
-            <form id="noteForm">
+        <!-- Liste aller Notizen -->
+        <div class="notes-list" id="notesList">
+            <!-- Notizen werden hier dynamisch eingefügt -->
+        </div>
+    </div>
+
+    <!-- FAB: Plus-Button zum Erstellen neuer Notizen -->
+    <button class="fab" id="fabAdd" title="Neue Notiz">+</button>
+
+    <!-- Modal-Popup zum Erstellen neuer Notizen -->
+    <div class="modal-overlay" id="createModalOverlay">
+        <div class="modal">
+            <button class="modal-close" id="createModalClose">&times;</button>
+            <h2>Neue Notiz</h2>
+            <form id="createNoteForm">
                 <div class="form-group">
-                    <label for="noteTitle">Titel:</label>
-                    <input type="text" id="noteTitle" placeholder="Notiz-Titel eingeben..." required>
+                    <label for="createNoteTitle">Titel:</label>
+                    <input type="text" id="createNoteTitle" placeholder="Notiz-Titel..." required>
                 </div>
                 <div class="form-group">
-                    <label for="noteContent">Inhalt (Markdown unterstützt):</label>
-                    <textarea id="noteContent" placeholder="# Überschrift&#10;**fett** und *kursiv*&#10;- Liste&#10;`code`&#10;[Link](https://example.com)" required></textarea>
+                    <label for="createNoteContent">Inhalt (Markdown):</label>
+                    <textarea id="createNoteContent" placeholder="# Überschrift&#10;**fett** und *kursiv*&#10;- Liste&#10;`code`&#10;[Link](https://example.com)" style="min-height: 150px;" required></textarea>
                     <div class="markdown-hint">
                         Markdown: <code>#</code> Überschrift · <code>**fett**</code> · <code>*kursiv*</code> · <code>`code`</code> · <code>-</code> Liste · <code>[Text](URL)</code>
                     </div>
                 </div>
-                <button type="submit" class="btn btn-save" id="saveBtn">Speichern</button>
+                <div class="form-group">
+                    <label>Vorschau:</label>
+                    <div class="note-content modal-preview" id="createModalPreview"></div>
+                </div>
+                <div class="modal-actions">
+                    <button type="submit" class="btn btn-edit">
+                        <span class="icon">💾</span> Speichern
+                    </button>
+                </div>
             </form>
-        </div>
-
-        <!-- Liste aller Notizen -->
-        <div class="notes-list" id="notesList">
-            <!-- Notizen werden hier dynamisch eingefügt -->
         </div>
     </div>
 
@@ -511,7 +539,7 @@
             </div>
             <div class="form-group">
                 <label for="modalContent">Inhalt (Markdown):</label>
-                <textarea id="modalContent" placeholder="Notiz-Inhalt..." style="min-height: 150px; font-family: 'Consolas', 'Monaco', monospace;"></textarea>
+                <textarea id="modalContent" placeholder="Notiz-Inhalt..." style="min-height: 150px;"></textarea>
             </div>
             <div class="form-group">
                 <label>Vorschau:</label>
@@ -528,23 +556,30 @@
     <script>
         // === Variablen und Zustand ===
         let notes = [];           // Array für alle Notizen
-        let currentEditId = null; // ID der Notiz, die im Modal bearbeitet wird
+        let currentEditId = null; // ID der Notiz, die im Bearbeiten-Modal geöffnet ist
         let searchQuery = '';     // Aktueller Suchbegriff
         const STORAGE_KEY = 'notizApp_notes';  // localStorage Schlüssel
 
         // === DOM-Elemente ===
-        const noteForm = document.getElementById('noteForm');
-        const noteTitle = document.getElementById('noteTitle');
-        const noteContent = document.getElementById('noteContent');
         const notesList = document.getElementById('notesList');
-        const saveBtn = document.getElementById('saveBtn');
 
         // Such-Elemente
         const searchBox = document.getElementById('searchBox');
         const searchInput = document.getElementById('searchInput');
         const searchClear = document.getElementById('searchClear');
 
-        // Modal-Elemente
+        // FAB-Button
+        const fabAdd = document.getElementById('fabAdd');
+
+        // Create-Modal-Elemente
+        const createModalOverlay = document.getElementById('createModalOverlay');
+        const createModalClose = document.getElementById('createModalClose');
+        const createNoteForm = document.getElementById('createNoteForm');
+        const createNoteTitle = document.getElementById('createNoteTitle');
+        const createNoteContent = document.getElementById('createNoteContent');
+        const createModalPreview = document.getElementById('createModalPreview');
+
+        // Edit-Modal-Elemente
         const modalOverlay = document.getElementById('modalOverlay');
         const modalClose = document.getElementById('modalClose');
         const modalTitle = document.getElementById('modalTitle');
@@ -563,7 +598,7 @@
                 .replace(/"/g, '&quot;')
                 .replace(/'/g, '&#039;');
 
-            // 2. Inline-Code `...` (vor anderen Ersetzungen, damit geschützte Bereiche)
+            // 2. Inline-Code `...` (vor anderen Ersetzungen)
             escaped = escaped.replace(/`([^`]+)`/g, '<code>$1</code>');
 
             // 3. Fett (**text**) und Kursiv (*text*)
@@ -638,33 +673,6 @@
             localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
         }
 
-        // === Formular-Handling (nur für neue Notizen) ===
-        noteForm.addEventListener('submit', function(e) {
-            e.preventDefault();
-
-            const title = noteTitle.value.trim();
-            const content = noteContent.value.trim();
-
-            if (!title || !content) {
-                alert('Bitte Titel und Inhalt ausfüllen!');
-                return;
-            }
-
-            // Neue Notiz erstellen
-            const newNote = {
-                id: Date.now(),  // Eindeutige ID basierend auf Timestamp
-                title: title,
-                content: content,
-                createdAt: new Date().toISOString(),
-                updatedAt: new Date().toISOString()
-            };
-            notes.push(newNote);
-
-            saveNotes();
-            renderNotes();
-            noteForm.reset();
-        });
-
         // === Such-Funktionen ===
         // Filtere Notizen basierend auf Suchbegriff (suite in Titel und Inhalt)
         function getFilteredNotes() {
@@ -703,7 +711,7 @@
                 if (searchQuery) {
                     notesList.innerHTML = '<div class="empty-state">Keine Notizen gefunden für "' + searchQuery + '"</div>';
                 } else {
-                    notesList.innerHTML = '<div class="empty-state">Keine Notizen vorhanden. Erstelle deine erste Notiz!</div>';
+                    notesList.innerHTML = '<div class="empty-state">Keine Notizen vorhanden. Tippe auf + um eine neue Notiz zu erstellen!</div>';
                 }
                 return;
             }
@@ -747,12 +755,12 @@
             // Inhalt als Markdown rendern (Parser escaped vorher HTML)
             div.querySelector('.note-content').innerHTML = renderMarkdown(note.content);
 
-            // Klick auf Notiz öffnet das Modal-Popup
+            // Klick auf Notiz öffnet das Bearbeiten-Modal
             div.addEventListener('click', function(e) {
                 // Nicht auslösen, wenn Löschen-Button oder Link geklickt wurde
                 if (e.target.classList.contains('btn-delete')) return;
                 if (e.target.tagName === 'A') return;
-                openModal(note.id);
+                openEditModal(note.id);
             });
 
             // Löschen-Button
@@ -765,34 +773,92 @@
             return div;
         }
 
-        // === Modal-Funktionen ===
-        // Aktualisiert die Live-Vorschau im Modal mit gerendertem Markdown
-        function updateModalPreview() {
+        // === Create-Modal (Neue Notiz) ===
+        // Aktualisiert die Live-Vorschau im Create-Modal
+        function updateCreatePreview() {
+            createModalPreview.innerHTML = renderMarkdown(createNoteContent.value);
+        }
+
+        // Öffne Create-Modal
+        function openCreateModal() {
+            createNoteForm.reset();
+            createModalPreview.innerHTML = '';
+            createModalOverlay.classList.add('active');
+            createNoteTitle.focus();
+        }
+
+        // Schließe Create-Modal
+        function closeCreateModal() {
+            createModalOverlay.classList.remove('active');
+        }
+
+        // FAB-Button öffnet Create-Modal
+        fabAdd.addEventListener('click', openCreateModal);
+        createModalClose.addEventListener('click', closeCreateModal);
+
+        // Live-Vorschau bei Eingabe im Create-Textarea
+        createNoteContent.addEventListener('input', updateCreatePreview);
+
+        // Klick auf Overlay schließt Create-Modal
+        createModalOverlay.addEventListener('click', function(e) {
+            if (e.target === createModalOverlay) {
+                closeCreateModal();
+            }
+        });
+
+        // Formular absenden: neue Notiz speichern
+        createNoteForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const title = createNoteTitle.value.trim();
+            const content = createNoteContent.value.trim();
+
+            if (!title || !content) {
+                alert('Bitte Titel und Inhalt ausfüllen!');
+                return;
+            }
+
+            const newNote = {
+                id: Date.now(),  // Eindeutige ID basierend auf Timestamp
+                title: title,
+                content: content,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString()
+            };
+            notes.push(newNote);
+
+            saveNotes();
+            renderNotes();
+            closeCreateModal();
+        });
+
+        // === Edit-Modal (Notiz bearbeiten) ===
+        // Aktualisiert die Live-Vorschau im Edit-Modal
+        function updateEditPreview() {
             modalPreview.innerHTML = renderMarkdown(modalContent.value);
         }
 
-        // Öffne Modal mit Notiz-Daten
-        function openModal(id) {
+        // Öffne Edit-Modal mit Notiz-Daten
+        function openEditModal(id) {
             const note = notes.find(n => n.id === id);
             if (!note) return;
 
             currentEditId = id;
             modalTitle.value = note.title;
             modalContent.value = note.content;
-            updateModalPreview();
+            updateEditPreview();
 
-            // Modal anzeigen mit Animation
             modalOverlay.classList.add('active');
         }
 
-        // Schließe Modal
-        function closeModal() {
+        // Schließe Edit-Modal
+        function closeEditModal() {
             modalOverlay.classList.remove('active');
             currentEditId = null;
         }
 
-        // Speichere Änderungen aus dem Modal
-        function saveFromModal() {
+        // Speichere Änderungen aus dem Edit-Modal
+        function saveFromEditModal() {
             if (!currentEditId) return;
 
             const title = modalTitle.value.trim();
@@ -812,27 +878,28 @@
 
             saveNotes();
             renderNotes();
-            closeModal();
+            closeEditModal();
         }
 
-        // === Event Listener für Modal ===
-        modalClose.addEventListener('click', closeModal);
-        modalSave.addEventListener('click', saveFromModal);
+        // Event Listener für Edit-Modal
+        modalClose.addEventListener('click', closeEditModal);
+        modalSave.addEventListener('click', saveFromEditModal);
+        modalContent.addEventListener('input', updateEditPreview);
 
-        // Live-Vorschau bei jeder Eingabe im Content-Textarea
-        modalContent.addEventListener('input', updateModalPreview);
-
-        // Klick auf Overlay (outside modal) schließt Modal
+        // Klick auf Overlay schließt Edit-Modal
         modalOverlay.addEventListener('click', function(e) {
             if (e.target === modalOverlay) {
-                closeModal();
+                closeEditModal();
             }
         });
 
-        // ESC-Taste schließt Modal
+        // ESC-Taste schließt das jeweils offene Modal
         document.addEventListener('keydown', function(e) {
-            if (e.key === 'Escape' && modalOverlay.classList.contains('active')) {
-                closeModal();
+            if (e.key !== 'Escape') return;
+            if (createModalOverlay.classList.contains('active')) {
+                closeCreateModal();
+            } else if (modalOverlay.classList.contains('active')) {
+                closeEditModal();
             }
         });
 
