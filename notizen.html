@@ -150,7 +150,20 @@
         textarea {
             min-height: 120px;
             resize: vertical;
-            font-family: inherit;
+            font-family: 'Consolas', 'Monaco', monospace;
+        }
+
+        .markdown-hint {
+            font-size: 12px;
+            color: #666;
+            margin-top: 8px;
+        }
+
+        .markdown-hint code {
+            background: #2d2d44;
+            padding: 2px 6px;
+            border-radius: 4px;
+            color: #4ecdc4;
         }
 
         /* === Buttons === */
@@ -169,6 +182,7 @@
         .btn-save {
             background: linear-gradient(135deg, #4ecdc4 0%, #44a08d 100%);
             color: #1a1a2e;
+            margin-top: 10px;
         }
 
         .btn-save:hover {
@@ -223,11 +237,74 @@
             color: #4ecdc4;
         }
 
+        /* === Markdown-gerenderter Inhalt === */
         .note-content {
             color: #b0b0b0;
             line-height: 1.6;
-            white-space: pre-wrap;
             word-break: break-word;
+        }
+
+        .note-content p {
+            margin: 0 0 10px 0;
+        }
+
+        .note-content p:last-child {
+            margin-bottom: 0;
+        }
+
+        .note-content h1,
+        .note-content h2,
+        .note-content h3,
+        .note-content h4,
+        .note-content h5,
+        .note-content h6 {
+            color: #4ecdc4;
+            margin: 12px 0 8px 0;
+            line-height: 1.3;
+        }
+
+        .note-content h1 { font-size: 1.5em; }
+        .note-content h2 { font-size: 1.3em; }
+        .note-content h3 { font-size: 1.15em; }
+        .note-content h4,
+        .note-content h5,
+        .note-content h6 { font-size: 1em; }
+
+        .note-content strong {
+            color: #e0e0e0;
+            font-weight: 700;
+        }
+
+        .note-content em {
+            color: #d0d0d0;
+        }
+
+        .note-content code {
+            background: #2d2d44;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.9em;
+            color: #4ecdc4;
+        }
+
+        .note-content ul,
+        .note-content ol {
+            margin: 8px 0 8px 20px;
+        }
+
+        .note-content li {
+            margin: 4px 0;
+        }
+
+        .note-content a {
+            color: #4ecdc4;
+            text-decoration: none;
+            border-bottom: 1px solid rgba(78, 205, 196, 0.4);
+        }
+
+        .note-content a:hover {
+            border-bottom-color: #4ecdc4;
         }
 
         .note-date {
@@ -390,8 +467,11 @@
                     <input type="text" id="noteTitle" placeholder="Notiz-Titel eingeben..." required>
                 </div>
                 <div class="form-group">
-                    <label for="noteContent">Inhalt:</label>
-                    <textarea id="noteContent" placeholder="Notiz-Inhalt eingeben..." required></textarea>
+                    <label for="noteContent">Inhalt (Markdown unterstützt):</label>
+                    <textarea id="noteContent" placeholder="# Überschrift&#10;**fett** und *kursiv*&#10;- Liste&#10;`code`&#10;[Link](https://example.com)" required></textarea>
+                    <div class="markdown-hint">
+                        Markdown: <code>#</code> Überschrift · <code>**fett**</code> · <code>*kursiv*</code> · <code>`code`</code> · <code>-</code> Liste · <code>[Text](URL)</code>
+                    </div>
                 </div>
                 <button type="submit" class="btn btn-save" id="saveBtn">Speichern</button>
             </form>
@@ -413,8 +493,8 @@
                 <input type="text" id="modalTitle" placeholder="Notiz-Titel...">
             </div>
             <div class="form-group">
-                <label for="modalContent">Inhalt:</label>
-                <textarea id="modalContent" placeholder="Notiz-Inhalt..." style="min-height: 200px;"></textarea>
+                <label for="modalContent">Inhalt (Markdown):</label>
+                <textarea id="modalContent" placeholder="Notiz-Inhalt..." style="min-height: 200px; font-family: 'Consolas', 'Monaco', monospace;"></textarea>
             </div>
             <div class="modal-actions">
                 <button class="btn btn-edit" id="modalSave">
@@ -449,6 +529,79 @@
         const modalTitle = document.getElementById('modalTitle');
         const modalContent = document.getElementById('modalContent');
         const modalSave = document.getElementById('modalSave');
+
+        // === Markdown-Renderer ===
+        // Wandelt Markdown-Text in HTML um (mit XSS-Schutz durch Escaping)
+        function renderMarkdown(text) {
+            // 1. HTML-Escaping (verhindert XSS)
+            let escaped = text
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#039;');
+
+            // 2. Inline-Code `...` (vor anderen Ersetzungen, damit geschützte Bereiche)
+            escaped = escaped.replace(/`([^`]+)`/g, '<code>$1</code>');
+
+            // 3. Fett (**text**) und Kursiv (*text*)
+            escaped = escaped.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+            escaped = escaped.replace(/\*([^*]+)\*/g, '<em>$1</em>');
+
+            // 4. Links [Text](url) – nur http/https erlaubt
+            escaped = escaped.replace(
+                /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g,
+                '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>'
+            );
+
+            // 5. Zeilenweise Verarbeitung: Überschriften, Listen, Absätze
+            const lines = escaped.split('\n');
+            let html = '';
+            let inList = false;
+            let listType = null; // 'ul' oder 'ol'
+
+            for (const line of lines) {
+                // Überschriften # bis ######
+                const hMatch = line.match(/^(#{1,6})\s+(.*)$/);
+                if (hMatch) {
+                    if (inList) { html += '</' + listType + '>'; inList = false; }
+                    const level = hMatch[1].length;
+                    html += '<h' + level + '>' + hMatch[2] + '</h' + level + '>';
+                    continue;
+                }
+
+                // Unnummerierte Liste (- oder *)
+                const ulMatch = line.match(/^[-*]\s+(.*)$/);
+                if (ulMatch) {
+                    if (!inList) { html += '<ul>'; inList = true; listType = 'ul'; }
+                    else if (listType !== 'ul') { html += '</' + listType + '><ul>'; listType = 'ul'; }
+                    html += '<li>' + ulMatch[1] + '</li>';
+                    continue;
+                }
+
+                // Nummerierte Liste (1. 2. ...)
+                const olMatch = line.match(/^\d+\.\s+(.*)$/);
+                if (olMatch) {
+                    if (!inList) { html += '<ol>'; inList = true; listType = 'ol'; }
+                    else if (listType !== 'ol') { html += '</' + listType + '><ol>'; listType = 'ol'; }
+                    html += '<li>' + olMatch[1] + '</li>';
+                    continue;
+                }
+
+                // Liste bei normaler Zeile schließen
+                if (inList) { html += '</' + listType + '>'; inList = false; }
+
+                // Leere Zeile überspringen, sonst Absatz
+                if (line.trim() !== '') {
+                    html += '<p>' + line + '</p>';
+                }
+            }
+
+            // Offene Liste am Ende schließen
+            if (inList) { html += '</' + listType + '>'; }
+
+            return html;
+        }
 
         // === Initialisierung ===
         // Lade Notizen beim Start aus localStorage
@@ -567,14 +720,16 @@
                 <div class="note-date">Zuletzt aktualisiert: ${date}</div>
             `;
 
-            // Text sicher setzen (verhindert XSS)
+            // Titel als Text setzen (XSS-sicher)
             div.querySelector('.note-title').textContent = note.title;
-            div.querySelector('.note-content').textContent = note.content;
+            // Inhalt als Markdown rendern (Parser escaped vorher HTML)
+            div.querySelector('.note-content').innerHTML = renderMarkdown(note.content);
 
             // Klick auf Notiz öffnet das Modal-Popup
             div.addEventListener('click', function(e) {
-                // Nicht auslösen, wenn Löschen-Button geklickt wurde
+                // Nicht auslösen, wenn Löschen-Button oder Link geklickt wurde
                 if (e.target.classList.contains('btn-delete')) return;
+                if (e.target.tagName === 'A') return;
                 openModal(note.id);
             });
 
