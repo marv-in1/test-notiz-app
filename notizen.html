@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notiz-App</title>
+    <style>
+        /* === Reset und Grundstyles === */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #e0e0e0;
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        /* === Container === */
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: #4ecdc4;
+            margin-bottom: 30px;
+            font-size: 2.5em;
+            text-shadow: 0 0 10px rgba(78, 205, 196, 0.5);
+        }
+
+        /* === Formular === */
+        .note-form {
+            background: rgba(30, 30, 46, 0.8);
+            padding: 25px;
+            border-radius: 12px;
+            margin-bottom: 30px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 5px;
+            color: #4ecdc4;
+            font-weight: 600;
+        }
+
+        input[type="text"],
+        textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #2d2d44;
+            border-radius: 8px;
+            background: #16213e;
+            color: #e0e0e0;
+            font-size: 14px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+        }
+
+        input[type="text"]:focus,
+        textarea:focus {
+            outline: none;
+            border-color: #4ecdc4;
+            box-shadow: 0 0 10px rgba(78, 205, 196, 0.3);
+        }
+
+        textarea {
+            min-height: 120px;
+            resize: vertical;
+            font-family: inherit;
+        }
+
+        /* === Buttons === */
+        .btn {
+            padding: 12px 24px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .btn-save {
+            background: linear-gradient(135deg, #4ecdc4 0%, #44a08d 100%);
+            color: #1a1a2e;
+        }
+
+        .btn-save:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(78, 205, 196, 0.4);
+        }
+
+        .btn-delete {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+            color: white;
+            padding: 8px 16px;
+            font-size: 12px;
+        }
+
+        .btn-delete:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 12px rgba(255, 107, 107, 0.4);
+        }
+
+        .btn-cancel {
+            background: #2d2d44;
+            color: #e0e0e0;
+            margin-left: 10px;
+        }
+
+        .btn-cancel:hover {
+            background: #3d3d54;
+        }
+
+        /* === Notiz-Liste === */
+        .notes-list {
+            display: grid;
+            gap: 15px;
+        }
+
+        .note-item {
+            background: rgba(30, 30, 46, 0.8);
+            padding: 20px;
+            border-radius: 12px;
+            border-left: 4px solid #4ecdc4;
+            cursor: pointer;
+            transition: all 0.3s;
+            backdrop-filter: blur(10px);
+        }
+
+        .note-item:hover {
+            transform: translateX(5px);
+            box-shadow: 0 4px 12px rgba(78, 205, 196, 0.2);
+            border-left-color: #44a08d;
+        }
+
+        .note-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+
+        .note-title {
+            font-size: 18px;
+            font-weight: 600;
+            color: #4ecdc4;
+        }
+
+        .note-content {
+            color: #b0b0b0;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .note-date {
+            font-size: 12px;
+            color: #666;
+            margin-top: 10px;
+        }
+
+        /* === Leerer Zustand === */
+        .empty-state {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+            font-style: italic;
+        }
+
+        /* === Responsive === */
+        @media (max-width: 600px) {
+            body {
+                padding: 10px;
+            }
+
+            h1 {
+                font-size: 2em;
+            }
+
+            .note-form {
+                padding: 15px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📝 Notiz-App</h1>
+
+        <!-- Formular zum Erstellen/Bearbeiten von Notizen -->
+        <div class="note-form">
+            <form id="noteForm">
+                <div class="form-group">
+                    <label for="noteTitle">Titel:</label>
+                    <input type="text" id="noteTitle" placeholder="Notiz-Titel eingeben..." required>
+                </div>
+                <div class="form-group">
+                    <label for="noteContent">Inhalt:</label>
+                    <textarea id="noteContent" placeholder="Notiz-Inhalt eingeben..." required></textarea>
+                </div>
+                <button type="submit" class="btn btn-save" id="saveBtn">Speichern</button>
+                <button type="button" class="btn btn-cancel" id="cancelBtn" style="display:none;">Abbrechen</button>
+            </form>
+        </div>
+
+        <!-- Liste aller Notizen -->
+        <div class="notes-list" id="notesList">
+            <!-- Notizen werden hier dynamisch eingefügt -->
+        </div>
+    </div>
+
+    <script>
+        // === Variablen und Zustand ===
+        let notes = [];           // Array für alle Notizen
+        let editingId = null;     // ID der Notiz, die gerade bearbeitet wird (null = neue Notiz)
+        const STORAGE_KEY = 'notizApp_notes';  // localStorage Schlüssel
+
+        // === DOM-Elemente ===
+        const noteForm = document.getElementById('noteForm');
+        const noteTitle = document.getElementById('noteTitle');
+        const noteContent = document.getElementById('noteContent');
+        const notesList = document.getElementById('notesList');
+        const saveBtn = document.getElementById('saveBtn');
+        const cancelBtn = document.getElementById('cancelBtn');
+
+        // === Initialisierung ===
+        // Lade Notizen beim Start aus localStorage
+        function loadNotes() {
+            const stored = localStorage.getItem(STORAGE_KEY);
+            notes = stored ? JSON.parse(stored) : [];
+            renderNotes();
+        }
+
+        // Speichere Notizen in localStorage
+        function saveNotes() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(notes));
+        }
+
+        // === Formular-Handling ===
+        // Formular absenden (Speichern oder Aktualisieren)
+        noteForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+
+            const title = noteTitle.value.trim();
+            const content = noteContent.value.trim();
+
+            if (!title || !content) {
+                alert('Bitte Titel und Inhalt ausfüllen!');
+                return;
+            }
+
+            if (editingId) {
+                // Bestehende Notiz aktualisieren
+                const index = notes.findIndex(n => n.id === editingId);
+                if (index !== -1) {
+                    notes[index].title = title;
+                    notes[index].content = content;
+                    notes[index].updatedAt = new Date().toISOString();
+                }
+            } else {
+                // Neue Notiz erstellen
+                const newNote = {
+                    id: Date.now(),  // Eindeutige ID basierend auf Timestamp
+                    title: title,
+                    content: content,
+                    createdAt: new Date().toISOString(),
+                    updatedAt: new Date().toISOString()
+                };
+                notes.push(newNote);
+            }
+
+            saveNotes();
+            renderNotes();
+            resetForm();
+        });
+
+        // Abbrechen-Button: Formular zurücksetzen
+        cancelBtn.addEventListener('click', resetForm);
+
+        // Formular auf Anfangszustand zurücksetzen
+        function resetForm() {
+            noteForm.reset();
+            editingId = null;
+            saveBtn.textContent = 'Speichern';
+            cancelBtn.style.display = 'none';
+        }
+
+        // === Notizen rendern ===
+        function renderNotes() {
+            notesList.innerHTML = '';
+
+            if (notes.length === 0) {
+                notesList.innerHTML = '<div class="empty-state">Keine Notizen vorhanden. Erstelle deine erste Notiz!</div>';
+                return;
+            }
+
+            // Notizen nach Aktualisierungsdatum sortieren (neueste zuerst)
+            const sortedNotes = [...notes].sort((a, b) =>
+                new Date(b.updatedAt) - new Date(a.updatedAt)
+            );
+
+            sortedNotes.forEach(note => {
+                const noteElement = createNoteElement(note);
+                notesList.appendChild(noteElement);
+            });
+        }
+
+        // Erstelle HTML-Element für eine einzelne Notiz
+        function createNoteElement(note) {
+            const div = document.createElement('div');
+            div.className = 'note-item';
+            div.dataset.id = note.id;
+
+            const date = new Date(note.updatedAt).toLocaleDateString('de-DE', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit'
+            });
+
+            div.innerHTML = `
+                <div class="note-header">
+                    <span class="note-title"></span>
+                    <button class="btn btn-delete">Löschen</button>
+                </div>
+                <div class="note-content"></div>
+                <div class="note-date">Zuletzt aktualisiert: ${date}</div>
+            `;
+
+            // Text sicher setzen (verhindert XSS)
+            div.querySelector('.note-title').textContent = note.title;
+            div.querySelector('.note-content').textContent = note.content;
+
+            // Klick auf Notiz lädt sie ins Formular (zum Bearbeiten)
+            div.addEventListener('click', function(e) {
+                // Nicht auslösen, wenn Löschen-Button geklickt wurde
+                if (e.target.classList.contains('btn-delete')) return;
+                editNote(note.id);
+            });
+
+            // Löschen-Button
+            const deleteBtn = div.querySelector('.btn-delete');
+            deleteBtn.addEventListener('click', function(e) {
+                e.stopPropagation();
+                deleteNote(note.id);
+            });
+
+            return div;
+        }
+
+        // === Notiz bearbeiten ===
+        function editNote(id) {
+            const note = notes.find(n => n.id === id);
+            if (!note) return;
+
+            // Formular mit Notiz-Daten füllen
+            noteTitle.value = note.title;
+            noteContent.value = note.content;
+            editingId = id;
+
+            // Button-Texte anpassen
+            saveBtn.textContent = 'Aktualisieren';
+            cancelBtn.style.display = 'inline-block';
+
+            // Zum Formular scrollen
+            noteForm.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+
+        // === Notiz löschen ===
+        function deleteNote(id) {
+            if (!confirm('Möchtest du diese Notiz wirklich löschen?')) return;
+
+            notes = notes.filter(n => n.id !== id);
+            saveNotes();
+            renderNotes();
+
+            // Wenn die bearbeitete Notiz gelöscht wurde, Formular zurücksetzen
+            if (editingId === id) {
+                resetForm();
+            }
+        }
+
+        // === Start ===
+        loadNotes();
+    </script>
+</body>
+</html>
